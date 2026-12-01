@@ -65,13 +65,20 @@ sub remarks ($self, $job_id) {
 sub add_remark ($self, $job_id, $incident_id, $text) {
   my $db = $self->pg->db;
 
-  my $res = $db->query('UPDATE job_remarks SET text = ? WHERE openqa_job_id = ? AND incident_id = ? RETURNING id',
+  # Job-wide remarks carry a NULL incident: `=` never matches it and the unique index treats NULLs as
+  # distinct, so both statements need IS NOT DISTINCT FROM to stay idempotent
+  my $res
+    = $db->query(
+    'UPDATE job_remarks SET text = ? WHERE openqa_job_id = ? AND incident_id IS NOT DISTINCT FROM ? RETURNING id',
     $text, $job_id, $incident_id);
   return $res->array->[0] if $res->rows;
   return $db->query(
-    'INSERT INTO job_remarks (openqa_job_id, incident_id, text) VALUES (?, ?, ?)
+    'INSERT INTO job_remarks (openqa_job_id, incident_id, text)
+     SELECT ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM job_remarks
+                         WHERE openqa_job_id = ? AND incident_id IS NOT DISTINCT FROM ?)
      ON CONFLICT (openqa_job_id, incident_id) DO UPDATE SET text = EXCLUDED.text
-     RETURNING id', $job_id, $incident_id, $text
+     RETURNING id', $job_id, $incident_id, $text, $job_id, $incident_id
   )->array->[0];
 }
 

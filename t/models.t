@@ -644,6 +644,33 @@ subtest 'Dashboard::Model::Jobs' => sub {
     is $jobs->remarks($id)->first->{text},  'second',   'remark text updated in place';
   };
 
+  subtest 'repeated job-wide remarks do not advance the id sequence' => sub {
+    my $id = $jobs->add(
+      {
+        incident_settings => 1,
+        name              => 'job-wide-remark-job',
+        job_group         => 'G',
+        status            => 'passed',
+        job_id            => 888004,
+        group_id          => 1,
+        distri            => 'd',
+        flavor            => 'f',
+        version           => 'v',
+        arch              => 'a',
+        build             => 'b'
+      }
+    );
+
+    my $remark_id = $jobs->add_remark($id, undef, 'first job-wide remark');
+    my $before    = $sequence_value->('job_remarks');
+    is $jobs->add_remark($id, undef, 'second job-wide remark'), $remark_id, 'repeated job-wide remark reuses the id';
+    is $sequence_value->('job_remarks'), $before, 'job_remarks id sequence unchanged on repeated job-wide remark';
+    my $remarks = $jobs->remarks($id);
+    is scalar($remarks->each),         1,                        'job-wide remark not duplicated';
+    is $remarks->first->{text},        'second job-wide remark', 'job-wide remark text updated in place';
+    is $remarks->first->{incident_id}, undef,                    'job-wide remark keeps a NULL incident';
+  };
+
   subtest 'get_update_settings' => sub {
 
     # Test the model method

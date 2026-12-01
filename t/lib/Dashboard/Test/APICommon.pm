@@ -392,6 +392,13 @@ sub run_api_tests ($t, $prefix) {
     $remarks = $t->tx->res->json->{remarks};
     ok((grep { $_->{text} eq 'global_remark' } @$remarks), 'global_remark added');
 
+    $t->patch_ok("$prefix/jobs/4953193/remarks" => $auth_headers => form => {text => 'global_remark_updated'})
+      ->status_is(200);
+    $t->get_ok("$prefix/jobs/4953193/remarks" => $auth_headers)->status_is(200);
+    my @global = grep { !defined $_->{incident} } @{$t->tx->res->json->{remarks}};
+    is scalar @global,   1,                       'repeated job-wide remark not duplicated';
+    is $global[0]{text}, 'global_remark_updated', 'job-wide remark text updated in place';
+
     # Validation failure: show job with invalid id
     $t->get_ok("$prefix/jobs/abc" => $auth_headers)->status_is(400);
 
