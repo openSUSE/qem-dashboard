@@ -36,12 +36,12 @@ pull_request_rules:
       - "#commits=1"
       # A bump writes manifests and action revisions only; a hand edit inside
       # the bot's own commit still passes, which this config does not cover
-      - -files~=^(?!(package\.json|package-lock\.json|\.github/workflows/[^/]+\.ya?ml)$).+
+      - -files~=^(?!(?:package\.json|package-lock\.json|\.github/workflows/[^/]+\.ya?ml)$).+
     actions: *merge
   - name: require review for other dependabot updates
     conditions:
-      # One approval, not the base rule's two: the reviewer has to see the code
-      # change riding along, not re-review the bump
+      # One approval, not the base rule's two: the reviewer has to see the
+      # accompanying code change, not re-review the bump
       - and: *base_checks
       - and: *bot_gate
       - "#approved-reviews-by>=1"
