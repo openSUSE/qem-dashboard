@@ -1,0 +1,19 @@
+name: checkstyle (YAML)
+on:
+  push:
+    branches:
+      - '*'
+    tags-ignore:
+      - '*'
+  pull_request:
+jobs:
+  checkstyle-yaml:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v6
+      - uses: docker://registry.opensuse.org/home/okurz/container/containers/tumbleweed:yamllint
+        with:
+          entrypoint: make
+          args: checkstyle-yaml
