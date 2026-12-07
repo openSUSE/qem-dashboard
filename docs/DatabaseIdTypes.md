@@ -80,12 +80,15 @@ Had `openqa_jobs` stayed on `int4`, it would have had 4,361,693 ids left on
 Since migration 13 and the re-post fix it grows in the same order as the row
 count: 4.2M ids per year in the 28-hour sample, against 2.3M rows per year.
 
-Every table except `update_openqa_settings` still burns faster than its row
-growth, because the upsert change of
-<https://github.com/openSUSE/qem-dashboard/pull/3480> is not deployed yet. At
-the 28-hour rate `channels` has about 14 years left and `incidents` about 150.
-Once it is deployed they advance only when a row is created, so the sequences
-follow the row counts instead of the update volume.
+Between the two reads every table burned more ids than it gained rows, because
+the upsert change of
+<https://github.com/openSUSE/qem-dashboard/pull/3480> is not deployed yet. Per
+new row in that window `update_openqa_settings` comes closest to parity at 1.1
+(36,663 ids for 32,927 new rows) and `channels` is the worst at 2,195
+(50,361,341 ids for 22,940 new rows). At the 28-hour rate `channels` has about
+14 years left and `incidents` about 150. Once it is deployed they advance only
+when a row is created, so the sequences follow the row counts instead of the
+update volume.
 
 ## Decisions
 
