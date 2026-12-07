@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@vitejs/plugin-vue": "^6.0.11",
+    "@vitejs/plugin-vue": "^6.1.1",
     "bootstrap": "^5.3.9",
     "pinia": "^4.1.0",
     "swagger-ui-dist": "^5.36.0",
@@ -48,26 +48,26 @@
     "vue-router": "^5.6.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
-    "@mojojs/core": "^2.0.0",
+    "@mojojs/core": "^5.0.0",
     "@mojolicious/server-starter": "^2.2.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vue/test-utils": "^2.6.0",
     "eslint": "10.16.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-vue": "^10.13.0",
     "eslint-plugin-vuejs-accessibility": "^2.6.3",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
     "lightningcss": "^1.33.0",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.7.0",
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",
     "sass": "^1.108.2",
     "tap": "^21.8.1",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
