@@ -31,7 +31,7 @@ install-deps-js-full: ## Install JS dependencies using npm install (for developm
 .PHONY: install-deps-ubuntu
 install-deps-ubuntu: ## Install system dependencies for Ubuntu
 	sudo apt-get update
-	sudo apt-get install -y libmagic-dev ruby-sass gitlint
+	sudo apt-get install -y libmagic-dev ruby-sass gitlint yamllint
 
 .PHONY: install-deps-cpanm
 install-deps-cpanm: ## Install Perl dependencies using cpanm
@@ -164,8 +164,12 @@ check-vite-deps:
 .PHONY: checkstyle-npm
 checkstyle-npm: lint-npm tidy-npm check-vite-deps ## Run JS lint, tidy and check vite deps
 
+.PHONY: checkstyle-yaml
+checkstyle-yaml: ## Run yamllint checks
+	yamllint --strict ./
+
 .PHONY: checkstyle
-checkstyle: checkstyle-perl checkstyle-npm ## Run all checkstyle targets
+checkstyle: checkstyle-perl checkstyle-npm checkstyle-yaml ## Run all checkstyle targets
 
 .PHONY: only-test
 only-test: test-unit test-ui test-js-unit ## Run all unit and UI tests without checkstyle
