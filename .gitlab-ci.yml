@@ -16,14 +16,14 @@ mirror-from-github:
   retry: 2
   script:
     - git config user.email "you@example.com"
-    - git config user.name "Your Name"    
+    - git config user.name "Your Name"
     - DIR=$(mktemp -d)
     - curl -sSL https://gitlab.suse.de/qe/git-sha-verify/-/raw/main/checkout-latest-signed-commit?ref_type=heads > $DIR/git-sha-verify
     - chmod +x $DIR/git-sha-verify
     - $DIR/git-sha-verify $DIR/qem-dashboard https://github.com/openSUSE/qem-dashboard.git
     - cd $DIR/qem-dashboard
     - LOCAL_CHECKOUT=$(git rev-parse HEAD)
-    - >- 
+    - >-
       [[ $LOCAL_CHECKOUT == "$GIT_COMMIT_SHA" ]] && exit 0
     - retry -r 10 -e git fetch --unshallow origin
     - git remote add filtered ${CI_SERVER_PROTOCOL}://gitlab-ci-token:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git
