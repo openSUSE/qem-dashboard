@@ -1,3 +1,6 @@
+# Mirror job of qe/opensuse-qem-dashboard-filtered. The checkout script comes from the filtered
+# git-sha-verify repository, so upstream code never verifies itself. Pushes are fast-forward only,
+# never forced.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE =~ "/schedule|web/"
@@ -6,7 +9,7 @@ stages:
   - mirror
 
 default:
-  image: registry.opensuse.org/home/okurz/container/ca/containers/tumbleweed:curl-jq-ssh-git-retry
+  image: registry.opensuse.org/devel/opensuse/qa/git-sha-verify/containers/opensuse/git-sha-verify:latest
 
 mirror-from-github:
   stage: mirror
@@ -14,18 +17,25 @@ mirror-from-github:
     - if: $CI_PUSH_TOKEN
     - when: never
   retry: 2
+  variables:
+    UPSTREAM_URL: https://github.com/openSUSE/qem-dashboard.git
   script:
-    - git config user.email "you@example.com"
-    - git config user.name "Your Name"
     - DIR=$(mktemp -d)
-    - curl -sSL https://gitlab.suse.de/qe/git-sha-verify/-/raw/main/checkout-latest-signed-commit?ref_type=heads > $DIR/git-sha-verify
-    - chmod +x $DIR/git-sha-verify
-    - $DIR/git-sha-verify $DIR/qem-dashboard https://github.com/openSUSE/qem-dashboard.git
-    - cd $DIR/qem-dashboard
-    - LOCAL_CHECKOUT=$(git rev-parse HEAD)
-    - >-
-      [[ $LOCAL_CHECKOUT == "$GIT_COMMIT_SHA" ]] && exit 0
-    - retry -r 10 -e git fetch --unshallow origin
-    - git remote add filtered ${CI_SERVER_PROTOCOL}://gitlab-ci-token:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git
-    - git branch filtered_branch
-    - git push -f filtered filtered_branch:main
+    - git clone --depth=1 "https://${CI_SERVER_HOST}/qe/git-sha-verify-filtered.git" "$DIR/git-sha-verify"
+    - python3 "$DIR/git-sha-verify/checkout_last_signed_commit.py" -t "$DIR/qem-dashboard" -u "$UPSTREAM_URL" -k ssh gpg -c
+    - LOCAL_CHECKOUT=$(git -C "$DIR/qem-dashboard" rev-parse HEAD)
+    - |
+      if [ "$LOCAL_CHECKOUT" = "$CI_COMMIT_SHA" ]; then
+        echo "filtered main already at $CI_COMMIT_SHA, nothing to do"
+        exit 0
+      fi
+    - |
+      if [ -f "$DIR/qem-dashboard/.git/shallow" ]; then
+        git -C "$DIR/qem-dashboard" fetch --unshallow
+      fi
+    - |
+      if ! git -C "$DIR/qem-dashboard" merge-base --is-ancestor "$CI_COMMIT_SHA" "$LOCAL_CHECKOUT"; then
+        echo "$CI_COMMIT_SHA is not an ancestor of $LOCAL_CHECKOUT, refusing to rewrite main"
+        exit 1
+      fi
+    - git -C "$DIR/qem-dashboard" push "https://oauth2:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:main
