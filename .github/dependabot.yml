@@ -15,9 +15,18 @@ updates:
       prefix: 'chore'
       include: scope
     groups:
-      all-dependencies:
-        patterns:
-          - '*'
+      dev-dependencies:
+        applies-to: version-updates
+        dependency-type: 'development'
+        update-types:
+          - 'minor'
+          - 'patch'
+      production-dependencies:
+        applies-to: version-updates
+        dependency-type: 'production'
+        update-types:
+          - 'minor'
+          - 'patch'
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
