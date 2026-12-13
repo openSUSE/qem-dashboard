@@ -92,7 +92,7 @@ test-ui: public/asset ## Run Playwright UI tests
 	TEST_ONLINE=$(TEST_ONLINE) \
 	TEST_WRAPPER_COVERAGE=$(TEST_WRAPPER_COVERAGE) \
 	$(if $(TEST_WRAPPER_COVERAGE),$(COVERAGE_OPTS)) \
-	"${PROVE}" -l t/*.t.js
+	node --test --test-concurrency=1 --test-reporter=tap t/*.t.js
 
 .PHONY: test-js-unit
 test-js-unit: ## Run JS unit tests

@@ -172,7 +172,8 @@ To execute all tests a PostgreSQL instance is needed and needs to be specified i
 `TEST_ONLINE`. For a local PostgreSQL instance with a username and password one could call:
 
 ```
-TEST_ONLINE=postgresql://postgres:postgres@localhost:5432/postgres prove -l t/*.t t/*.t.js
+TEST_ONLINE=postgresql://postgres:postgres@localhost:5432/postgres prove -l t/*.t && \
+TEST_ONLINE=postgresql://postgres:postgres@localhost:5432/postgres node --test --test-concurrency=1 --test-reporter=tap t/*.t.js
 ```
 
 ### Coverage Requirement
