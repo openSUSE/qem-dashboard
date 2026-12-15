@@ -3,6 +3,14 @@ import {makeGroupNamesFilters, checkResult, checkResults, getResultState, checkS
 
 describe('filtering helper', () => {
   describe('makeGroupNamesFilters', () => {
+    it('matches invalid regular expressions literally', () => {
+      const filters = makeGroupNamesFilters('[,a(b');
+      expect(filters).toHaveLength(2);
+      expect(filters[0].test('foo[bar')).toBe(true);
+      expect(filters[0].test('foo')).toBe(false);
+      expect(filters[1].test('XA(B')).toBe(true);
+    });
+
     it('should create an array of regex from a comma-separated string', () => {
       const filters = makeGroupNamesFilters('foo,bar');
       expect(filters).toHaveLength(2);

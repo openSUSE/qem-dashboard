@@ -7,7 +7,14 @@ export function makeGroupNamesFilters(groupNames) {
     .split(',')
     .map(groupName => groupName.trim())
     .filter(groupName => groupName.length > 0)
-    .map(groupName => new RegExp(groupName, 'i'));
+    .map(groupName => {
+      try {
+        return new RegExp(groupName, 'i');
+      } catch {
+        // Incomplete or invalid regex (e.g. "["): match it literally instead of breaking the page
+        return new RegExp(groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      }
+    });
 }
 
 export function checkResult(result, filters) {
