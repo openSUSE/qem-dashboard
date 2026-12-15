@@ -4,7 +4,11 @@ FROM opensuse/tumbleweed:latest
 RUN zypper in -y -C \
     perl-Mojolicious \
     perl-Mojolicious-Plugin-Webpack \
+    perl-MCP \
     perl-Mojo-Pg \
+    perl-Mojo-RabbitMQ-Client \
+    perl-Mojolicious-Plugin-OpenAPI \
+    perl-YAML-LibYAML \
     perl-Cpanel-JSON-XS \
     perl-JSON-Validator \
     perl-IO-Socket-SSL \
