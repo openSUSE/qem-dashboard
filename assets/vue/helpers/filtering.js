@@ -1,6 +1,12 @@
 export const VISIBLE_STATES = ['failed', 'accepted', 'passed', 'stopped', 'waiting'];
 export const DEFAULT_STATES = ['failed', 'accepted', 'stopped', 'waiting'];
 
+// RegExp.escape() is not available in all browsers yet
+function escapeRegExp(text) {
+  if (typeof RegExp.escape === 'function') return RegExp.escape(text);
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function makeGroupNamesFilters(groupNames) {
   if (!groupNames) return [];
   return groupNames
@@ -12,7 +18,7 @@ export function makeGroupNamesFilters(groupNames) {
         return new RegExp(groupName, 'i');
       } catch {
         // Incomplete or invalid regex (e.g. "["): match it literally instead of breaking the page
-        return new RegExp(groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        return new RegExp(escapeRegExp(groupName), 'i');
       }
     });
 }

@@ -1,4 +1,4 @@
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
 import {makeGroupNamesFilters, checkResult, checkResults, getResultState, checkState, hasAnyState} from './filtering';
 
 describe('filtering helper', () => {
@@ -9,6 +9,31 @@ describe('filtering helper', () => {
       expect(filters[0].test('foo[bar')).toBe(true);
       expect(filters[0].test('foo')).toBe(false);
       expect(filters[1].test('XA(B')).toBe(true);
+    });
+
+    it('uses RegExp.escape() for invalid regular expressions if available', () => {
+      const escape = vi.fn(text => text.replace(/[[(]/g, '\\$&'));
+      const original = RegExp.escape;
+      RegExp.escape = escape;
+      try {
+        const filters = makeGroupNamesFilters('[');
+        expect(escape).toHaveBeenCalledWith('[');
+        expect(filters[0].test('foo[bar')).toBe(true);
+      } finally {
+        if (original === undefined) delete RegExp.escape;
+        else RegExp.escape = original;
+      }
+    });
+
+    it('falls back to manual escaping without RegExp.escape()', () => {
+      const original = RegExp.escape;
+      delete RegExp.escape;
+      try {
+        const filters = makeGroupNamesFilters('[');
+        expect(filters[0].test('foo[bar')).toBe(true);
+      } finally {
+        if (original !== undefined) RegExp.escape = original;
+      }
     });
 
     it('should create an array of regex from a comma-separated string', () => {
