@@ -260,6 +260,10 @@ test('Test dashboard ui', {skip, timeout: 60000}, async t => {
     for (const path of ['/', '/blocked']) {
       await page.goto(url + path);
       await page.waitForSelector('#main-content');
+      await page
+        .locator('#main-content')
+        .getByText(/No active submissions/)
+        .waitFor();
       assert.match(
         await page.innerText('#main-content'),
         /No active submissions.*look at Smelt/,

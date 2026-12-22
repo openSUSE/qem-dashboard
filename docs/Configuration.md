@@ -25,6 +25,17 @@ smelt:
   url: https://smelt.suse.de
 ```
 
+### Database connection
+
+- `pg`: PostgreSQL connection string.
+- `pg_max_connections`: Maximum number of idle database handles each process keeps for reuse (default `5`).
+
+When a database connection attempt fails, for example because the host name cannot be resolved, the process logs
+the error once and waits before the next attempt: 1 second at first, doubling with every further failure up to
+60 seconds. Until then, requests that need the database fail immediately with `Database unavailable` (HTTP 500)
+instead of retrying the connection, while a background timer retries it. The first successful connection resets
+the delay.
+
 ## Environment Variables
 
 ### `DASHBOARD_CONF`
