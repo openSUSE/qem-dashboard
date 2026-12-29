@@ -49,4 +49,19 @@ describe('RequestLink.vue', () => {
     expect(wrapper.find('.rr-link').attributes('href')).toBe('https://build.example.com/request/show/9999');
     expect(wrapper.find('.fa-box-open').exists()).toBe(true);
   });
+
+  it('uses the published request url for increments on custom OBS instances', () => {
+    const incident = {
+      type: 'increment',
+      number: 211815,
+      rr_number: 211815,
+      packages: ['SLES-16.0'],
+      url: 'https://build.custom.obs/request/show/211815'
+    };
+
+    const wrapper = mount(RequestLink, {props: {incident}});
+
+    expect(wrapper.text()).toContain('211815:SLES-16.0');
+    expect(wrapper.find('.rr-link').attributes('href')).toBe('https://build.custom.obs/request/show/211815');
+  });
 });

@@ -12,9 +12,10 @@ const configStore = useConfigStore();
 const packageName = computed(() => firstPackage(props.incident));
 
 const sourceUrl = computed(() =>
-  props.incident.type === 'git' || !props.incident.rr_number
+  props.incident.type === 'git'
     ? props.incident.url
-    : `${configStore.obsUrl}/request/show/${props.incident.rr_number}`
+    : props.incident.url ||
+      (props.incident.rr_number ? `${configStore.obsUrl}/request/show/${props.incident.rr_number}` : '')
 );
 
 const linkText = computed(() =>

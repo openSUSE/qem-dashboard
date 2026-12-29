@@ -790,9 +790,13 @@ subtest 'Dashboard::Model::Jobs' => sub {
     is scalar($jobs->remarks($id)->each), 0, 'remark removed after job_id update';
 
     $jobs->add_remark($id, 1, 'kept remark');
+    $jobs->modify(888002, {obsolete => 1});
+    my ($stored) = grep { $_->{job_id} == 888002 } @{$jobs->get_incident_settings(1)};
+    ok $stored->{obsolete}, 'get_incident_settings reports the obsolete flag';
     is $jobs->add({%$job_data, status => 'failed'}), $id, 're-posting a known job with the same job_id keeps its id';
     is scalar($jobs->remarks($id)->each),            1,   'remark kept when the job_id stays the same';
     is $jobs->get(888002)->{status},                 'failed', 'status updated on re-post';
+    ok !$jobs->get(888002)->{obsolete}, 're-posting clears the obsolete flag';
   };
 
   subtest 'repeated remarks do not advance the id sequence' => sub {
