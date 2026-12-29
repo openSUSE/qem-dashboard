@@ -89,11 +89,11 @@ Endpoints addressing a single incident by number therefore require both the `pro
 
 `GET /api/incidents`
 
-All active incidents in JSON format.
+All active incidents in JSON format. `increment` incidents are omitted unless requested with `type=increment`.
 
 **Request parameters:**
 
-None
+- `type` (optional): Only list incidents of this type.
 
 **Request body:**
 

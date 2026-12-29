@@ -83,9 +83,10 @@ sub find ($self, $options = {}) {
     'SELECT number, project, packages, rr_number, review, review_qam, approved, emu, active, embargoed, priority, ARRAY_AGG(c.name) as channels,
             scminfo, url, type, rejection_reason
      FROM incidents i LEFT JOIN incident_channels ic ON ic.incident = i.id LEFT JOIN channels c ON ic.channel = c.id
-     WHERE number = COALESCE(?, number) AND project = COALESCE(?, project) AND type = COALESCE(?, type) AND active = TRUE
+     WHERE number = COALESCE(?, number) AND project = COALESCE(?, project) AND type = COALESCE(?, type)
+       AND type != COALESCE(?, \'\') AND active = TRUE
      GROUP BY number, project, packages, rr_number, review, review_qam, approved, emu, active, embargoed, priority, scminfo, url, type, rejection_reason
-     ORDER BY number, project, type', @{$options}{qw(number project type)}
+     ORDER BY number, project, type', @{$options}{qw(number project type)}, $options->{exclude_type} // ''
   )->hashes->to_array;
   $self->_map($_) for @$incidents;
 

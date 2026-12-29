@@ -214,6 +214,22 @@ sub run_api_tests ($t, $prefix) {
         $t->get_ok("$prefix/incidents/16862?project=SUSE:Maintenance:16862&type=git" => $auth_headers)
           ->status_is(200)
           ->json_is('/type', 'git');
+
+        my $increment = {
+          %$mock_incident,
+          number   => 16863,
+          project  => 'SUSE:PI:16863',
+          type     => 'increment',
+          packages => ['SLES-15-SP5'],
+          channels => [],
+        };
+        $t->patch_ok("$prefix/incidents?type=increment" => $auth_headers => json => [$increment])->status_is(200);
+        $t->get_ok("$prefix/incidents" => $auth_headers)->status_is(200);
+        is_deeply [map { $_->{type} } @{$t->tx->res->json}], [qw(git obs)], 'default incident list omits increments';
+        $t->get_ok("$prefix/incidents?type=increment" => $auth_headers)
+          ->status_is(200)
+          ->json_is('/0/type',   'increment')
+          ->json_is('/0/number', 16863);
       },
       'access log caught'
     );

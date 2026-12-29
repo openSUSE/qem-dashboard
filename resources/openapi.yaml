@@ -48,6 +48,14 @@ x-anchors:
       schema:
         type: string
         minLength: 1
+    type_query_optional: &type_query_optional_param
+      name: type
+      in: query
+      required: false
+      description: Type of the incident to list
+      schema:
+        type: string
+        minLength: 1
     job_id_path: &job_id_path_param
       name: job_id
       in: path
@@ -62,6 +70,8 @@ paths:
       x-mojo-to: API::Incidents#list
       operationId: listIncidents
       description: List all incidents
+      parameters:
+        - *type_query_optional_param
       responses:
         "200":
           description: List of incidents

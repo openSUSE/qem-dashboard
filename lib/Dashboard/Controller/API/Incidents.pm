@@ -19,7 +19,9 @@ sub sync ($self) {
 
 sub list ($self) {
   $self = $self->openapi->valid_input or return;    # uncoverable branch true
-  $self->render(json => _fix_booleans($self->incidents->find));
+  my $type    = $self->param('type');
+  my $options = defined $type ? {type => $type} : {exclude_type => 'increment'};
+  $self->render(json => _fix_booleans($self->incidents->find($options)));
 }
 
 sub show ($self) {
