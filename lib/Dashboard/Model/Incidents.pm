@@ -67,15 +67,18 @@ sub blocked ($self) {
   return $result;
 }
 
-sub build_nr ($self, $inc) {
+sub build_info ($self, $inc) {
   return undef
-    unless my $settings = $self->pg->db->query(
-    'SELECT build FROM incident_openqa_settings ios JOIN openqa_jobs oj ON oj.incident_settings = ios.id
-     WHERE incident = ?
-     ORDER BY updated DESC
-     LIMIT 1', $inc->{id}
+    unless my $row = $self->pg->db->query(
+    'SELECT MIN(oj.distri) AS distri, ARRAY_AGG(DISTINCT oj.build ORDER BY oj.build) AS builds
+     FROM incident_openqa_settings ios
+     JOIN incidents i ON i.id = ios.incident
+     JOIN openqa_jobs oj ON oj.incident_settings = ios.id
+     WHERE ios.incident = ? AND oj.obsolete = false
+       AND (oj.build !~ \':[0-9]+:\' OR oj.build ~ (\':\' || i.number || \':\'))
+     HAVING COUNT(oj.id) > 0', $inc->{id}
     )->hash;
-  return $settings->{build};
+  return $row;
 }
 
 sub find ($self, $options = {}) {
@@ -295,22 +298,24 @@ sub _incident_openqa_jobs ($self, $inc) {
   }
 
   my $settings_res = $db->query(
-    'SELECT DISTINCT ON (os.incident, oj.group_id)
-         os.incident AS incident_id,
+    'SELECT os.incident AS incident_id,
          oj.group_id,
-         os.settings
+         MIN(oj.distri) AS distri,
+         ARRAY_AGG(DISTINCT oj.build ORDER BY oj.build) AS builds
      FROM openqa_jobs oj
      JOIN incident_openqa_settings os ON oj.incident_settings = os.id
-     WHERE os.incident = ANY(?)
-     ORDER BY os.incident, oj.group_id, oj.job_id DESC', \@ids
-  )->expand->hashes;
+     JOIN incidents i ON i.id = os.incident
+     WHERE os.incident = ANY(?) AND oj.obsolete = false
+       AND (oj.build !~ \':[0-9]+:\' OR oj.build ~ (\':\' || i.number || \':\'))
+     GROUP BY os.incident, oj.group_id', \@ids
+  )->hashes;
 
   for my $row ($settings_res->each) {
     my $inc_id = $row->{incident_id};
     my $id     = $row->{group_id};
-    if (my $entry = $ret{$inc_id}{$id}) {
-      $entry->{linkinfo} = {distri => 'sle', groupid => $id, build => $row->{settings}{BUILD}};
-    }
+    my $builds = $row->{builds};
+    $ret{$inc_id}{$id}{linkinfo}
+      = {distri => $row->{distri}, groupid => $id, build => @$builds == 1 ? $builds->[0] : $builds};
   }
 
   return $is_batch ? \%ret : ($ret{$inc->{id}} // {});

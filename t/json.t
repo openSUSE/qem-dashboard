@@ -516,7 +516,7 @@ subtest 'Incident Details' => sub {
         }
         )
         ->json_is('/details/incident_summary' => {waiting => 1, failed => 2, passed => 2})
-        ->json_is('/details/build_nr'         => '20250317-1');
+        ->json_is('/details/build_info' => {distri => 'sle', builds => [':16860:perl-Mojolicious', '20250317-1']});
 
       $t->get_ok('/app/api/incident/99999?project=SUSE:Maintenance:99999&type=smelt' => {Accept => 'application/json'})
         ->status_is(404)

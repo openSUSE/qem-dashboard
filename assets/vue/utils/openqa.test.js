@@ -35,5 +35,15 @@ describe('openqa utility', () => {
       const url = getOpenQALink(baseUrl, {}, 'passed');
       expect(url).toBe('https://openqa.example.com/tests?result=ok');
     });
+
+    it('should repeat array parameters', () => {
+      const url = getOpenQALink(baseUrl, {build: ['12345', '67890'], distri: 'microos'}, 'failed');
+      expect(url).toBe('https://openqa.example.com/tests?build=12345&build=67890&distri=microos&result=not_ok');
+    });
+
+    it('should omit undefined parameters', () => {
+      const url = getOpenQALink(baseUrl, {build: undefined, distri: 'sle'}, 'passed');
+      expect(url).toBe('https://openqa.example.com/tests?distri=sle&result=ok');
+    });
   });
 });

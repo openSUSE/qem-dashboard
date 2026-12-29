@@ -239,6 +239,23 @@ test('Test dashboard ui', {skip, timeout: 60000}, async t => {
     await page.waitForSelector('#update-submissions', {state: 'hidden'});
   });
 
+  await t.test('Increment result links carry distri and every build', async () => {
+    await page.goto(`${url}/add_increment`);
+    await page.goto(`${url}/blocked?submission=211815`);
+    await page.waitForSelector('.summary-list a');
+    const blockedHref = await page.locator('.summary-list a').first().getAttribute('href');
+    const blockedUrl = new URL(blockedHref);
+    assert.equal(blockedUrl.searchParams.get('distri'), 'microos');
+    assert.deepEqual(blockedUrl.searchParams.getAll('build').sort(), ['20261229-1', '20261229-2']);
+
+    await page.goto(`${url}/submission/211815?project=SUSE:PI:211815&type=increment`);
+    await page.waitForSelector('.submission-results a');
+    const submissionHref = await page.locator('.submission-results a').first().getAttribute('href');
+    const submissionUrl = new URL(submissionHref);
+    assert.equal(submissionUrl.searchParams.get('distri'), 'microos');
+    assert.deepEqual(submissionUrl.searchParams.getAll('build').sort(), ['20261229-1', '20261229-2']);
+  });
+
   await t.test('API error handling', async () => {
     const errorsBefore = errorLogs.length;
     await page.route('**/app/api/list', route => route.fulfill({status: 500, body: 'Internal Server Error'}));
