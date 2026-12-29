@@ -20,10 +20,10 @@ sub add ($self, $job) {
     my @values = ($job->{job_group}, $new_job_id, $job->{group_id}, $job->{status});
     $db->query(
       'UPDATE openqa_jobs
-          SET job_group = ?, job_id = ?, group_id = ?, status = ?, updated = NOW()
+          SET job_group = ?, job_id = ?, group_id = ?, status = ?, obsolete = FALSE, updated = NOW()
         WHERE id = ?
           AND (job_group IS DISTINCT FROM ? OR job_id IS DISTINCT FROM ? OR group_id IS DISTINCT FROM ?
-            OR status IS DISTINCT FROM ?)', @values, $row->{id}, @values
+            OR status IS DISTINCT FROM ? OR obsolete = TRUE)', @values, $row->{id}, @values
     );
     $self->remove_remarks($row->{id}) if $row->{job_id} != $new_job_id;
     return $row->{id};
@@ -34,7 +34,7 @@ sub add ($self, $job) {
       flavor, version, arch, build) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (distri, flavor, arch, version, build, name)
      DO UPDATE SET job_group = EXCLUDED.job_group, job_id = EXCLUDED.job_id, group_id = EXCLUDED.group_id,
-       status = EXCLUDED.status, updated = NOW()
+       status = EXCLUDED.status, obsolete = FALSE, updated = NOW()
      RETURNING
        id,
        (CASE WHEN (xmax = 0) THEN NULL ELSE (SELECT prev.job_id from openqa_jobs AS prev WHERE prev.id = openqa_jobs.id LIMIT 1)
@@ -111,7 +111,7 @@ sub get ($self, $job_id) {
 sub get_incident_settings ($self, $incident_settings) {
   return $self->pg->db->query(
     'SELECT incident_settings, update_settings, name, job_group, job_id, group_id, status, distri, flavor, version,
-       arch, build
+       arch, build, obsolete
      FROM openqa_jobs where incident_settings = ?', $incident_settings
   )->hashes->to_array;
 }

@@ -277,6 +277,181 @@ subtest 'Dashboard::Model::Incidents' => sub {
     ok $active->(30004,  'P3', 'smelt'), 'incident of another type is left alone';
   };
 
+  subtest 'sync removes settings and jobs of closed increments' => sub {
+    my $dashboard_test_increment
+      = Dashboard::Test->new(online => $ENV{TEST_ONLINE}, schema => 'models_increment_cleanup_test');
+    my $app_increment = Test::Mojo->new(Dashboard => $dashboard_test_increment->default_config)->app;
+    $dashboard_test_increment->no_fixtures($app_increment);
+    my $incs     = $app_increment->incidents;
+    my $settings = $app_increment->settings;
+    my $jobs     = $app_increment->jobs;
+
+    my $incident = sub ($number, $type, $is_active = 1) {
+      return {
+        number      => $number,
+        project     => "SUSE:PI:$number",
+        type        => $type,
+        packages    => ["$type-$number"],
+        channels    => [],
+        rr_number   => $number,
+        inReview    => true,
+        inReviewQAM => true,
+        approved    => false,
+        emu         => false,
+        isActive    => $is_active,
+        embargoed   => false,
+        priority    => 0
+      };
+    };
+    my $incident_id = sub ($number, $type) {
+      return $incs->incident_for({number => $number, project => "SUSE:PI:$number", type => $type})->{id};
+    };
+    my $add_job = sub ($incident_settings, $job_id, $name = 'job@64bit') {
+      $jobs->add(
+        {
+          incident_settings => $incident_settings,
+          name              => $name,
+          job_group         => 'Maintenance: SLE 15 SP5 Incidents',
+          status            => 'failed',
+          job_id            => $job_id,
+          group_id          => 123,
+          distri            => 'sle',
+          flavor            => 'Online',
+          version           => '15-SP5',
+          arch              => 'x86_64',
+          build             => '20261229-1'
+        }
+      );
+    };
+    my $settings_for = sub ($incident_id) {
+      return $settings->add_incident_settings(
+        $incident_id,
+        {
+          version       => '15-SP5',
+          flavor        => 'Online',
+          arch          => 'x86_64',
+          withAggregate => false,
+          settings      => {BUILD => '20261229-1'}
+        }
+      );
+    };
+
+    $incs->sync([$incident->(40001, 'smelt'), $incident->(40002, 'smelt', 0)], ['smelt']);
+
+    my $smelt_inactive_id  = $incident_id->(40002, 'smelt');
+    my $smelt_inactive_set = $settings_for->($smelt_inactive_id);
+    $add_job->($smelt_inactive_set, 400002, 'smelt-job@64bit');
+
+    $incs->sync([$incident->(50001, 'increment'), $incident->(50002, 'increment')], ['increment']);
+
+    my $closed_id  = $incident_id->(50001, 'increment');
+    my $kept_id    = $incident_id->(50002, 'increment');
+    my $closed_set = $settings_for->($closed_id);
+    my $kept_set   = $settings_for->($kept_id);
+    $add_job->($closed_set, 500001);
+    $add_job->($kept_set, 500002, 'kept-job@64bit');
+    $settings->add_update_settings([$closed_id],
+      {product => 'PI', arch => 'x86_64', build => '20261229-1', repohash => 'h', settings => {}});
+
+    $incs->sync([$incident->(50002, 'increment')], ['increment']);
+
+    my $count = sub ($sql, @args) {
+      return $app_increment->pg->db->query($sql, @args)->array->[0];
+    };
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $closed_id), 0,
+      'closed increment settings are removed';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 500001), 0, 'closed increment jobs are removed';
+    is $count->('SELECT COUNT(*) FROM incident_in_update WHERE incident = ?', $closed_id), 0,
+      'closed increment update links are removed';
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $kept_id), 1,
+      'open increment settings are kept';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 500002), 1, 'open increment jobs are kept';
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $smelt_inactive_id), 1,
+      'inactive non-increment settings are kept';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 400002), 1, 'inactive non-increment jobs are kept';
+
+    $incs->sync([$incident->(50003, 'increment')], ['increment']);
+    my $new_id  = $incident_id->(50003, 'increment');
+    my $new_set = $settings_for->($new_id);
+    $add_job->($new_set, 500003);
+
+    my $new_jobs = $incs->_incident_openqa_jobs(
+      $incs->incident_for({number => 50003, project => 'SUSE:PI:50003', type => 'increment'}));
+    is $new_jobs->{123}{failed}, 1, 'new request with the same build shows its jobs';
+  };
+
+  subtest 'incident linkinfo carries job distri and all counted builds' => sub {
+    my $dashboard_test_linkinfo = Dashboard::Test->new(online => $ENV{TEST_ONLINE}, schema => 'models_linkinfo_test');
+    my $app_linkinfo            = Test::Mojo->new(Dashboard => $dashboard_test_linkinfo->default_config)->app;
+    $dashboard_test_linkinfo->no_fixtures($app_linkinfo);
+    my $incs     = $app_linkinfo->incidents;
+    my $settings = $app_linkinfo->settings;
+    my $jobs     = $app_linkinfo->jobs;
+
+    $incs->sync(
+      [
+        {
+          number      => 211815,
+          project     => 'SUSE:PI:211815',
+          type        => 'increment',
+          packages    => ['SLES-16'],
+          channels    => [],
+          rr_number   => 211815,
+          inReview    => true,
+          inReviewQAM => true,
+          approved    => false,
+          emu         => false,
+          isActive    => true,
+          embargoed   => false,
+          priority    => 100
+        }
+      ],
+      ['increment']
+    );
+    my $inc = $incs->incident_for({number => 211815, project => 'SUSE:PI:211815', type => 'increment'});
+    my $sid = $settings->add_incident_settings(
+      $inc->{id},
+      {
+        version       => '16',
+        flavor        => 'Online',
+        arch          => 'x86_64',
+        withAggregate => false,
+        settings      => {BUILD => 'ignored-settings-build'}
+      }
+    );
+
+    my $add_job = sub ($job_id, $build, $name) {
+      $jobs->add(
+        {
+          incident_settings => $sid,
+          name              => $name,
+          job_group         => 'Maintenance: SLES 16 Micro',
+          status            => 'failed',
+          job_id            => $job_id,
+          group_id          => 123,
+          distri            => 'microos',
+          flavor            => 'Online',
+          version           => '16',
+          arch              => 'x86_64',
+          build             => $build
+        }
+      );
+    };
+    $add_job->(700001, '20261229-1', 'job-1');
+    $add_job->(700002, '20261229-2', 'job-2');
+
+    my $res = $incs->_incident_openqa_jobs($inc);
+    is $res->{123}{linkinfo}{distri}, 'microos', 'linkinfo uses the jobs distri';
+    is_deeply $res->{123}{linkinfo}{build}, ['20261229-1', '20261229-2'], 'linkinfo lists every counted build';
+    is_deeply $incs->build_info($inc), {distri => 'microos', builds => ['20261229-1', '20261229-2']},
+      'build_info lists distri and every counted build';
+
+    my $single_inc
+      = $t->app->incidents->incident_for({number => 16860, project => 'SUSE:Maintenance:16860', type => 'smelt'});
+    my $single_res = $t->app->incidents->_incident_openqa_jobs($single_inc);
+    is $single_res->{282}{linkinfo}{build}, ':16860:perl-Mojolicious', 'single-build linkinfo keeps the scalar build';
+  };
+
   subtest '_incident_openqa_jobs branch coverage' => sub {
     my $incs     = $t->app->incidents;
     my $settings = $t->app->settings;
@@ -502,8 +677,8 @@ subtest 'Dashboard::Model::Jobs' => sub {
     ok $dashboard_test_keep, 'Dashboard::Test->new with keep_schema works';
   };
 
-  subtest 'build_nr non-existent' => sub {
-    is $t->app->incidents->build_nr({id => 99999}), undef, 'returns undef for non-existent incident id in build_nr';
+  subtest 'build_info non-existent' => sub {
+    is $t->app->incidents->build_info({id => 99999}), undef, 'returns undef for non-existent incident id in build_info';
   };
 };
 
@@ -615,9 +790,13 @@ subtest 'Dashboard::Model::Jobs' => sub {
     is scalar($jobs->remarks($id)->each), 0, 'remark removed after job_id update';
 
     $jobs->add_remark($id, 1, 'kept remark');
+    $jobs->modify(888002, {obsolete => 1});
+    my ($stored) = grep { $_->{job_id} == 888002 } @{$jobs->get_incident_settings(1)};
+    ok $stored->{obsolete}, 'get_incident_settings reports the obsolete flag';
     is $jobs->add({%$job_data, status => 'failed'}), $id, 're-posting a known job with the same job_id keeps its id';
     is scalar($jobs->remarks($id)->each),            1,   'remark kept when the job_id stays the same';
     is $jobs->get(888002)->{status},                 'failed', 'status updated on re-post';
+    ok !$jobs->get(888002)->{obsolete}, 're-posting clears the obsolete flag';
   };
 
   subtest 'repeated remarks do not advance the id sequence' => sub {

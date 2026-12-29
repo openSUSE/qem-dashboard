@@ -2,6 +2,7 @@
 import {computed} from 'vue';
 import {useConfigStore} from '@/stores/config';
 import {getResultState} from '../helpers/filtering.js';
+import {getOpenQAParams} from '@/vue/utils/openqa';
 
 const props = defineProps({
   result: {type: Object, required: true}
@@ -44,16 +45,9 @@ const counts = computed(() => {
 });
 
 const link = computed(() => {
-  const searchParams = new URLSearchParams(props.result.linkinfo);
-  // Arrays are handled incompatible to how openQA expects it
-  if (Array.isArray(props.result.linkinfo.flavor)) {
-    searchParams.delete('flavor');
-    props.result.linkinfo.flavor.forEach(flavor => {
-      searchParams.append('flavor', flavor);
-    });
-  }
-  searchParams.delete('distri');
-  searchParams.append('not_group_glob', configStore.openqaNotGroupGlob);
+  const params = {...props.result.linkinfo, not_group_glob: configStore.openqaNotGroupGlob};
+  if (params.distri === 'sle') delete params.distri;
+  const searchParams = getOpenQAParams(params);
   return `${configStore.openqaUrl}?${searchParams.toString()}`;
 });
 </script>

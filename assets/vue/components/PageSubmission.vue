@@ -32,10 +32,14 @@ const results = computed(() => {
   return parts.sort((a, b) => (a.status === 'passed' ? -1 : b.status === 'passed' ? 1 : 0));
 });
 
-const baseParams = computed(() => ({
-  build: submissionDetailStore.submission?.buildNr,
-  not_group_glob: configStore.openqaNotGroupGlob
-}));
+const baseParams = computed(() => {
+  const buildInfo = submissionDetailStore.submission?.buildInfo;
+  if (!buildInfo) return {};
+  const params = {build: buildInfo.builds};
+  if (buildInfo.distri && buildInfo.distri !== 'sle') params.distri = buildInfo.distri;
+  params.not_group_glob = configStore.openqaNotGroupGlob;
+  return params;
+});
 
 const sortedBuilds = computed(() => {
   return Object.keys(submissionDetailStore.jobs).sort().reverse();
@@ -82,7 +86,7 @@ const sortedBuilds = computed(() => {
 
     <div class="submission-results" v-if="submissionDetailStore.submission">
       <h2>Per Submission Results</h2>
-      <p v-if="!submissionDetailStore.submission.buildNr">No submission build found</p>
+      <p v-if="!submissionDetailStore.submission.buildInfo">No submission build found</p>
       <p v-else>
         <StatusBadge
           v-for="part in results"

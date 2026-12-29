@@ -29,7 +29,7 @@ sub incident ($self) {
       details => {
         jobs             => $incidents->openqa_summary_only_aggregates($incident),
         incident         => $incident,
-        build_nr         => $incidents->build_nr($incident),
+        build_info       => $incidents->build_info($incident),
         incident_summary => $incidents->openqa_summary_only_incident($incident)
       }
     }

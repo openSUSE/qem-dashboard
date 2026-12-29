@@ -204,6 +204,31 @@ subtest 'Overview API with no jobs' => sub {
     $t->get_ok('/app/api/list')->status_is(200)->json_is('/last_updated', undef, 'last_updated is undef when no jobs');
   }
   $access_log->(), 'access log caught';
+
+  $t->app->incidents->sync(
+    [
+      {
+        number      => 211815,
+        project     => 'SUSE:PI:211815',
+        type        => 'increment',
+        packages    => ['SLES-15-SP5'],
+        channels    => [],
+        rr_number   => 211815,
+        inReview    => 1,
+        inReviewQAM => 1,
+        approved    => 0,
+        emu         => 0,
+        isActive    => 1,
+        embargoed   => 0,
+        priority    => 100,
+      }
+    ],
+    ['increment']
+  );
+  stderr_like {
+    $t->get_ok('/app/api/list')->status_is(200)->json_is('/incidents/0/type', 'increment');
+  }
+  $access_log->(), 'access log caught';
 };
 
 {

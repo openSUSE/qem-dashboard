@@ -23,7 +23,7 @@ export const useSubmissionDetailStore = defineStore('submission_detail', {
         const url = `/app/api/submission/${id}?${params}`;
         const data = await fetch(url).then(res => res.json());
         this.submission = data.details.incident;
-        this.submission.buildNr = data.details.build_nr;
+        this.submission.buildInfo = data.details.build_info;
         this.jobs = data.details.jobs;
         this.summary = data.details.incident_summary;
         this.exists = true;

@@ -172,6 +172,21 @@ subtest 'MCP Tool: list_submissions' => sub {
       ->json_is('/result/content/0/text', 'No active incidents found.');
   }
   $access_log->(), 'access log caught';
+
+  my $increment = {
+    %$mock_incident,
+    number   => 77777,
+    project  => 'SUSE:PI:77777',
+    type     => 'increment',
+    packages => ['SLES-15-SP5'],
+    channels => [],
+  };
+  $t->app->incidents->sync([$increment], ['increment']);
+  stderr_like {
+    mcp_post($t, 'tools/call', {name => 'list_submissions', arguments => {number => 77777}}, 2)->status_is(200);
+  }
+  $access_log->(), 'access log caught';
+  like $t->tx->res->json('/result/content/0/text'), qr/Incident 77777/, 'list_submissions includes increments';
 };
 
 subtest 'MCP Tool: get_submission_details (found)' => sub {

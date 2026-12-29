@@ -87,13 +87,16 @@ repositories). Every incident must have a non-empty `project` and `type`.
 
 Endpoints addressing a single incident by number therefore require both the `project` and the `type`.
 
+Product increments are published as incidents with `type=increment`. Their false positives are waived in
+openQA with `force_result`; `@review:acceptable_for` remarks have no effect on them.
+
 `GET /api/incidents`
 
-All active incidents in JSON format.
+All active incidents in JSON format. `increment` incidents are omitted unless requested with `type=increment`.
 
 **Request parameters:**
 
-None
+- `type` (optional): Only list incidents of this type.
 
 **Request body:**
 
