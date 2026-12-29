@@ -277,6 +277,109 @@ subtest 'Dashboard::Model::Incidents' => sub {
     ok $active->(30004,  'P3', 'smelt'), 'incident of another type is left alone';
   };
 
+  subtest 'sync removes settings and jobs of closed increments' => sub {
+    my $dashboard_test_increment
+      = Dashboard::Test->new(online => $ENV{TEST_ONLINE}, schema => 'models_increment_cleanup_test');
+    my $app_increment = Test::Mojo->new(Dashboard => $dashboard_test_increment->default_config)->app;
+    $dashboard_test_increment->no_fixtures($app_increment);
+    my $incs     = $app_increment->incidents;
+    my $settings = $app_increment->settings;
+    my $jobs     = $app_increment->jobs;
+
+    my $incident = sub ($number, $type, $is_active = 1) {
+      return {
+        number      => $number,
+        project     => "SUSE:PI:$number",
+        type        => $type,
+        packages    => ["$type-$number"],
+        channels    => [],
+        rr_number   => $number,
+        inReview    => true,
+        inReviewQAM => true,
+        approved    => false,
+        emu         => false,
+        isActive    => $is_active,
+        embargoed   => false,
+        priority    => 0
+      };
+    };
+    my $incident_id = sub ($number, $type) {
+      return $incs->incident_for({number => $number, project => "SUSE:PI:$number", type => $type})->{id};
+    };
+    my $add_job = sub ($incident_settings, $job_id, $name = 'job@64bit') {
+      $jobs->add(
+        {
+          incident_settings => $incident_settings,
+          name              => $name,
+          job_group         => 'Maintenance: SLE 15 SP5 Incidents',
+          status            => 'failed',
+          job_id            => $job_id,
+          group_id          => 123,
+          distri            => 'sle',
+          flavor            => 'Online',
+          version           => '15-SP5',
+          arch              => 'x86_64',
+          build             => '20261229-1'
+        }
+      );
+    };
+    my $settings_for = sub ($incident_id) {
+      return $settings->add_incident_settings(
+        $incident_id,
+        {
+          version       => '15-SP5',
+          flavor        => 'Online',
+          arch          => 'x86_64',
+          withAggregate => false,
+          settings      => {BUILD => '20261229-1'}
+        }
+      );
+    };
+
+    $incs->sync([$incident->(40001, 'smelt'), $incident->(40002, 'smelt', 0)], ['smelt']);
+
+    my $smelt_inactive_id  = $incident_id->(40002, 'smelt');
+    my $smelt_inactive_set = $settings_for->($smelt_inactive_id);
+    $add_job->($smelt_inactive_set, 400002, 'smelt-job@64bit');
+
+    $incs->sync([$incident->(50001, 'increment'), $incident->(50002, 'increment')], ['increment']);
+
+    my $closed_id  = $incident_id->(50001, 'increment');
+    my $kept_id    = $incident_id->(50002, 'increment');
+    my $closed_set = $settings_for->($closed_id);
+    my $kept_set   = $settings_for->($kept_id);
+    $add_job->($closed_set, 500001);
+    $add_job->($kept_set, 500002, 'kept-job@64bit');
+    $settings->add_update_settings([$closed_id],
+      {product => 'PI', arch => 'x86_64', build => '20261229-1', repohash => 'h', settings => {}});
+
+    $incs->sync([$incident->(50002, 'increment')], ['increment']);
+
+    my $count = sub ($sql, @args) {
+      return $app_increment->pg->db->query($sql, @args)->array->[0];
+    };
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $closed_id), 0,
+      'closed increment settings are removed';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 500001), 0, 'closed increment jobs are removed';
+    is $count->('SELECT COUNT(*) FROM incident_in_update WHERE incident = ?', $closed_id), 0,
+      'closed increment update links are removed';
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $kept_id), 1,
+      'open increment settings are kept';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 500002), 1, 'open increment jobs are kept';
+    is $count->('SELECT COUNT(*) FROM incident_openqa_settings WHERE incident = ?', $smelt_inactive_id), 1,
+      'inactive non-increment settings are kept';
+    is $count->('SELECT COUNT(*) FROM openqa_jobs WHERE job_id = ?', 400002), 1, 'inactive non-increment jobs are kept';
+
+    $incs->sync([$incident->(50003, 'increment')], ['increment']);
+    my $new_id  = $incident_id->(50003, 'increment');
+    my $new_set = $settings_for->($new_id);
+    $add_job->($new_set, 500003);
+
+    my $new_jobs = $incs->_incident_openqa_jobs(
+      $incs->incident_for({number => 50003, project => 'SUSE:PI:50003', type => 'increment'}));
+    is $new_jobs->{123}{failed}, 1, 'new request with the same build shows its jobs';
+  };
+
   subtest '_incident_openqa_jobs branch coverage' => sub {
     my $incs     = $t->app->incidents;
     my $settings = $t->app->settings;

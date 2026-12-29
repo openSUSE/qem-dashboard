@@ -228,6 +228,14 @@ sub sync ($self, $incidents, $types = []) {
        WHERE active = TRUE AND (type = ANY(?) OR (type = 'git' AND project = ANY(?)))}, \@types, [keys %git_projects]
   );
   for my $incident (@$incidents) { $self->_update($db, $incident) }
+  $db->query(
+    q{DELETE FROM incident_in_update
+       WHERE incident IN (SELECT id FROM incidents WHERE active = FALSE AND type = 'increment')}
+  );
+  $db->query(
+    q{DELETE FROM incident_openqa_settings
+       WHERE incident IN (SELECT id FROM incidents WHERE active = FALSE AND type = 'increment')}
+  );
   $tx->commit;
 
   $self->clear_blocked_cache;
