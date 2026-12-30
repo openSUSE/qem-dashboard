@@ -68,7 +68,7 @@
     "lint-staged": "^17.7.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
-    "sass": "^1.109.0",
+    "sass": "^2.3.0",
     "vitest": "^5.1.2"
   }
 }
